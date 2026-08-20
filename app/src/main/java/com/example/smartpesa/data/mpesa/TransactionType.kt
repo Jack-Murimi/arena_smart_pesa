@@ -31,6 +31,9 @@ enum class TransactionType {
     /** Fuliza loan repayment */
     FULIZA_REPAYMENT,
 
+    /** Money returned by a reversed transaction */
+    REVERSAL,
+
     /** Unrecognized M-Pesa message format */
     UNKNOWN
 }

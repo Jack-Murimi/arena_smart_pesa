@@ -11,15 +11,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.smartpesa.data.local.entity.Transaction
+import com.example.smartpesa.data.local.entity.TransactionType
+import com.example.smartpesa.ui.components.TransactionDetailSheet
 import com.example.smartpesa.ui.home.TransactionListItem
+import com.example.smartpesa.util.CurrencyFormatter
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 /**
  * Transactions screen with full list, search, and filter
@@ -34,14 +39,17 @@ fun TransactionsScreen(
     val filteredTransactions by viewModel.filteredTransactions.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+
+    var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Transactions") },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
         }
@@ -89,11 +97,24 @@ fun TransactionsScreen(
                 else -> {
                     TransactionList(
                         transactions = filteredTransactions,
+                        onTransactionClick = { selectedTransaction = it },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
             }
         }
+    }
+
+    selectedTransaction?.let { transaction ->
+        TransactionDetailSheet(
+            transaction = transaction,
+            onDismiss = { selectedTransaction = null },
+            categories = categories,
+            onCategorySelected = { category ->
+                viewModel.assignCategory(transaction, category)
+                selectedTransaction = null
+            }
+        )
     }
 }
 
@@ -111,7 +132,8 @@ private fun SearchBar(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier,
-        placeholder = { Text("Search by name or M-Pesa code...") },
+        placeholder = { Text("Search name or M-Pesa code") },
+        shape = MaterialTheme.shapes.extraLarge,
         leadingIcon = {
             Icon(Icons.Default.Search, contentDescription = null)
         },
@@ -156,6 +178,7 @@ private fun FilterChipsRow(
 @Composable
 private fun TransactionList(
     transactions: List<Transaction>,
+    onTransactionClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Group transactions by date
@@ -171,7 +194,7 @@ private fun TransactionList(
         groupedTransactions.forEach { (date, transactionsForDate) ->
             // Date section header
             item(key = "header_$date") {
-                DateSectionHeader(date = date)
+                DateSectionHeader(date = date, transactionsForDate = transactionsForDate)
             }
 
             // Transactions for this date
@@ -179,7 +202,10 @@ private fun TransactionList(
                 items = transactionsForDate,
                 key = { it.id }
             ) { transaction ->
-                TransactionListItem(transaction = transaction)
+                TransactionListItem(
+                    transaction = transaction,
+                    onClick = { onTransactionClick(transaction) }
+                )
             }
         }
     }
@@ -190,7 +216,7 @@ private fun TransactionList(
  * Shows "Today", "Yesterday", or formatted date
  */
 @Composable
-private fun DateSectionHeader(date: LocalDate) {
+private fun DateSectionHeader(date: LocalDate, transactionsForDate: List<Transaction>) {
     val today = LocalDate.now()
     val yesterday = today.minusDays(1)
 
@@ -200,12 +226,29 @@ private fun DateSectionHeader(date: LocalDate) {
         else -> date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM"))
     }
 
-    Text(
-        text = headerText,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp)
-    )
+    // Running total for the day, so the list answers "what did today cost me?" at a glance
+    val dayNet = transactionsForDate.sumOf { transaction ->
+        if (transaction.type == TransactionType.INCOME) transaction.amount else -transaction.amount
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = headerText,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = CurrencyFormatter.formatSigned(dayNet, dayNet >= 0),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 /**
@@ -250,8 +293,3 @@ private fun EmptyResultsState(
         }
     }
 }
-
-/**
- * Extension to convert LocalDateTime to LocalDate
- */
-private fun LocalDateTime.toLocalDate(): LocalDate = this.toLocalDate()

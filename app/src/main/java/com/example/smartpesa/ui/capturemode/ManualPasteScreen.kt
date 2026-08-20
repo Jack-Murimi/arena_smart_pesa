@@ -4,7 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.smartpesa.data.sms.SmsProcessingUtils
+import com.example.smartpesa.util.CurrencyFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -25,7 +27,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun ManualPasteScreen(
     onBackPressed: () -> Unit,
-    onSmsProcessed: () -> Unit
+    onSmsProcessed: () -> Unit,
+    viewModel: ManualPasteViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -34,13 +37,16 @@ fun ManualPasteScreen(
     var showError by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
+    // Live parse preview - shows what will be saved before anything is written
+    val preview = remember(smsText) { viewModel.preview(smsText) }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Manual Paste") },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -112,6 +118,53 @@ fun ManualPasteScreen(
                 Text("Paste from Clipboard")
             }
 
+            // Live preview of the parsed transaction
+            if (preview != null && !showSuccess) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Preview",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = CurrencyFormatter.format(preview.amount),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = buildString {
+                                append(preview.type.name.replace('_', ' ').lowercase()
+                                    .replaceFirstChar { it.uppercase() })
+                                preview.counterpartyName?.let {
+                                    append(" • ")
+                                    append(it)
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        preview.feeAmount?.takeIf { it > 0.0 }?.let { fee ->
+                            Text(
+                                text = "Transaction cost ${CurrencyFormatter.format(fee)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
             // Success/Error Messages
             if (showSuccess) {
                 Card(
@@ -156,7 +209,7 @@ fun ManualPasteScreen(
                         return@Button
                     }
 
-                    if (!SmsProcessingUtils.looksLikeMpesaSms(smsText)) {
+                    if (!SmsProcessingUtils.looksLikeMpesaSms(smsText) || preview == null) {
                         showError = true
                         errorMessage = "This doesn't look like an M-Pesa SMS. Make sure it contains 'Confirmed' and transaction details."
                         return@Button
@@ -175,9 +228,9 @@ fun ManualPasteScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = smsText.isNotBlank()
+                enabled = smsText.isNotBlank() && preview != null
             ) {
-                Text("Process Transaction")
+                Text(if (preview != null) "Save this transaction" else "Process Transaction")
             }
 
             Text(

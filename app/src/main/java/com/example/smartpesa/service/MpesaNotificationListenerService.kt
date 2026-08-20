@@ -131,7 +131,8 @@ class MpesaNotificationListenerService : NotificationListenerService() {
     private fun mapTransactionType(mpesaType: com.example.smartpesa.data.mpesa.TransactionType): com.example.smartpesa.data.local.entity.TransactionType {
         return when (mpesaType) {
             com.example.smartpesa.data.mpesa.TransactionType.RECEIVE,
-            com.example.smartpesa.data.mpesa.TransactionType.DEPOSIT -> {
+            com.example.smartpesa.data.mpesa.TransactionType.DEPOSIT,
+            com.example.smartpesa.data.mpesa.TransactionType.REVERSAL -> {
                 com.example.smartpesa.data.local.entity.TransactionType.INCOME
             }
             else -> {
@@ -155,6 +156,7 @@ class MpesaNotificationListenerService : NotificationListenerService() {
             com.example.smartpesa.data.mpesa.TransactionType.TOKEN_PURCHASE -> "Token purchase ($counterparty)"
             com.example.smartpesa.data.mpesa.TransactionType.DEPOSIT -> "Deposit at $counterparty"
             com.example.smartpesa.data.mpesa.TransactionType.FULIZA_REPAYMENT -> "Fuliza M-PESA repayment"
+            com.example.smartpesa.data.mpesa.TransactionType.REVERSAL -> "Reversal refund"
             com.example.smartpesa.data.mpesa.TransactionType.UNKNOWN -> "Transaction: $counterparty"
         }
     }

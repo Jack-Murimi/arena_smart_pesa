@@ -19,6 +19,9 @@ data class ParsedTransaction(
     /** Phone number of the other party (if present, may be masked) */
     val counterpartyPhone: String? = null,
 
+    /** Paybill/utility account number, when the message carries "for account ..." */
+    val counterpartyAccount: String? = null,
+
     /** M-Pesa transaction reference code (e.g., UG9QXAXODW) */
     val mpesaCode: String,
 

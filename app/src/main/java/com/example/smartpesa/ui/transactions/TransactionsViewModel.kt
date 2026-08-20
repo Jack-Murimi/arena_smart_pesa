@@ -2,10 +2,13 @@ package com.example.smartpesa.ui.transactions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.smartpesa.data.local.entity.Category
 import com.example.smartpesa.data.local.entity.Transaction
+import com.example.smartpesa.data.repository.CategoryRepository
 import com.example.smartpesa.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -17,8 +20,26 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    private val transactionRepository: TransactionRepository
+    private val transactionRepository: TransactionRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
+
+    /** Categories offered when tagging a transaction from the detail sheet. */
+    val categories: StateFlow<List<Category>> = categoryRepository.getAllCategories()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    /** Assigns (or clears) the category of a transaction so budgets can track it. */
+    fun assignCategory(transaction: Transaction, category: Category?) {
+        viewModelScope.launch {
+            transactionRepository.updateTransaction(
+                transaction.copy(categoryId = category?.id)
+            )
+        }
+    }
 
     // Search query state
     private val _searchQuery = MutableStateFlow("")

@@ -100,7 +100,8 @@ class SmsProcessingWorker @AssistedInject constructor(
         // Map M-Pesa transaction type to INCOME/EXPENSE
         val entityType = when (this.type) {
             MpesaTransactionType.RECEIVE,
-            MpesaTransactionType.DEPOSIT -> EntityTransactionType.INCOME
+            MpesaTransactionType.DEPOSIT,
+            MpesaTransactionType.REVERSAL -> EntityTransactionType.INCOME
 
             MpesaTransactionType.SEND,
             MpesaTransactionType.PAYBILL,
@@ -148,6 +149,7 @@ class SmsProcessingWorker @AssistedInject constructor(
             MpesaTransactionType.TOKEN_PURCHASE -> "Token purchase (${counterpartyName ?: "Utility"})"
             MpesaTransactionType.DEPOSIT -> "Deposit to ${counterpartyName ?: "Agent"}"
             MpesaTransactionType.FULIZA_REPAYMENT -> "Fuliza repayment"
+            MpesaTransactionType.REVERSAL -> "Reversal refund"
             MpesaTransactionType.UNKNOWN -> "M-Pesa transaction (${counterpartyName ?: "Unknown"})"
         }
     }
